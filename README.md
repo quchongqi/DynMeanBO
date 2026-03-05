@@ -141,6 +141,44 @@ and
 jupyter notebook plot_legend_time.ipynb
 ```
 
+## PD1 Benchmarks
+
+The **PD1 benchmarks** require datasets from the
+[mf-prior-bench](https://github.com/automl/mf-prior-bench) repository.
+
+Due to their large size, these datasets are **not included** in this repository.
+
+### Download PD1 datasets
+
+First clone the benchmark repository:
+
+```bash
+git clone https://github.com/automl/mf-prior-bench.git
+cd mf-prior-bench
+```
+
+Then download the datasets:
+
+```bash
+python -m mfpbench.download
+```
+
+After downloading, the surrogate models (two JSON files per task) should be located in:
+
+```
+mf-prior-bench/data/surrogates
+```
+
+The PD1 tasks used in our experiments are:
+
+```
+wmt
+lm1b
+cifar
+```
+
+For more details, please refer to the official repository:
+https://github.com/automl/mf-prior-bench
 
 ## Citation
 
