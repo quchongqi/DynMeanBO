@@ -1,0 +1,4 @@
+- seed=50
+- algorithm=logei
+- benchmark=levy5
+- model=singletask_lognormal_matern

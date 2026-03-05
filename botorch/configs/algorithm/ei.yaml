@@ -1,0 +1,4 @@
+name: EI
+acq_func: EI
+use_prior: false
+init_type: sobol

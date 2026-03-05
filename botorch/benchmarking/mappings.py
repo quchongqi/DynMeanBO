@@ -11,6 +11,7 @@ from botorch.acquisition import (
     qProbabilityOfImprovement,
     qUpperConfidenceBound
 )
+from botorch.acquisition.analytic import AnalyticThompsonSampling
 from botorch.acquisition.logei import qLogNoisyExpectedImprovement
 from botorch.acquisition.analytic import (
     AnalyticThompsonSampling,
@@ -44,7 +45,7 @@ def get_test_function(name: str, noise_std: float, seed: int = 0, outputscale=1,
     TEST_FUNCTIONS = {
         'stybtang7': StyblinskiTang(dim=7, noise_std=noise_std, negate=True),
         'levy5': Levy(dim=5, noise_std=noise_std, negate=True),
-        'hartmann3': Hartmann(dim=6, noise_std=noise_std, negate=True),
+        'hartmann3': Hartmann(dim=3, noise_std=noise_std, negate=True),
         'hartmann4': Hartmann(dim=4, noise_std=noise_std, negate=True),
         'hartmann6': Hartmann(dim=6, noise_std=noise_std, negate=True),
         'rosenbrock4': Rosenbrock(dim=4, noise_std=noise_std, negate=True),
@@ -62,6 +63,13 @@ ACQUISITION_FUNCTIONS = {
     'MCpi-MES': qPriorMaxValueEntropySearch,
     'MCpi-LogEI': qPriorLogExpectedImprovement,
     'LogNEI': qLogNoisyExpectedImprovement,
+    # Below are my new additions
+    'TS': AnalyticThompsonSampling,
+    'EI': qExpectedImprovement,
+    'UCB': qUpperConfidenceBound,
+    'KG': qKnowledgeGradient,
+    'PI': qProbabilityOfImprovement,
+
 }
 
 PRIORS = {

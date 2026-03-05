@@ -1,0 +1,4 @@
+name: KG
+acq_func: KG
+use_prior: false
+init_type: sobol

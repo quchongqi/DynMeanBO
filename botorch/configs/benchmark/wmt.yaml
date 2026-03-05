@@ -12,7 +12,7 @@ fixed_parameters: []
 name: pd1_wmt
 noise_std: 0
 num_init: 5
-num_iters: 80
+num_iters: 40
 prior_location:
 - 0.9018582619563811
 - 0.6923532250751948

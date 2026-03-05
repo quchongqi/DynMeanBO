@@ -1,52 +1,156 @@
-# __A General Framework for User-Guided Bayesian Optimization__
- 
-### ICLR 2024 Spotlight - official repository
+# DynMeanBO
 
-This repository contains all the necessary code and run scripts to reproduce the results in the paper and Appendix, including the priors used for each experiment. All baselines and ColaBO are implemented in BoTorch, making use of a PathPosterior object, which is the MC-approximated posterior.
+Official implementation of **DynMeanBO**, proposed in the ICLR 2026 paper:
+
+**Incorporating Expert Priors into Bayesian Optimization via Dynamic Mean Decay**
+
+## Overview
+
+Bayesian Optimization (BO) is widely used for optimizing expensive black-box functions.  
+In many real-world scenarios, domain experts possess prior knowledge about promising regions of the search space. However, existing prior-informed BO methods are often complex, tied to specific acquisition functions, or sensitive to inaccurate priors.
+
+We propose **DynMeanBO**, a simple and general framework that incorporates expert priors into the **Gaussian Process mean function** with a **dynamic decay mechanism**.
+
+Key idea:
+
+- Use expert prior distribution $\pi(\mathbf{x})$ to construct the GP mean function
+- Gradually decay the influence of the prior during optimization
+- Allow BO to benefit from expert knowledge early while remaining robust to incorrect priors
+
+The prior mean is defined as $m_\text{prior}(\mathbf{x}) = A \cdot \pi(\mathbf{x}) + B$, and its influence decays dynamically as more observations are collected.
+
+---
+
+## Key Features
+
+- Simple integration of expert prior knowledge
+- Compatible with **any acquisition function**
+- Negligible computational overhead
+- Robust to inaccurate priors
+- Theoretical convergence guarantees (for EI and UCB)
+
+---
+
+## Installation
+
+### 1 Clone the repository
+
+```bash
+git clone https://github.com/quchongqi/DynMeanBO.git
+cd DynMeanBO
+```
+
+### 2 Create environment
+
+**Option 1: Using conda environment file (recommended)**
+
+```bash
+conda env create -f env.yaml
+conda activate dynmeanbo
+```
+**Option 2: Manual installation**
+
+```bash
+conda create -n dynmeanbo python=3.9
+conda activate dynmeanbo
+pip install -r requirements.txt
+```
+
+### 3 Add paths
+
+```bash
+source add_paths.sh
+```
+
+## Running Experiments
+
+First, navigate to the directory:
+
+```bash
+cd botorch
+```
+
+### 1 Run experiments with good expert priors
+
+To reproduce the experiments with **good expert priors**, run:
+
+```bash
+bash botorch/benchmarking/all_experiments.sh
+```
+
+### 2 Run experiments with bad expert priors
+
+To run experiments with bad expert priors, first modify the configuration file:
+```bash
+botorch/configs/conf.yaml
+```
+Change  ```prior: default``` to ```prior: bad_prior```
+
+Then run the same script again:
+
+```bash
+bash botorch/benchmarking/all_experiments.sh
+```
+
+## Generating Figures
+After all experiments are finished, you can reproduce the figures in the paper using the following scripts.
+
+First, navigate to the directory.
+
+```bash
+cd .. 
+```
+
+### Experiment 1
+Generate the performance plots:
+
+```bash
+python plot_good_test1.py
+```
+Generate the running time plots:
+
+```bash
+python plot_test1_time.py
+```
+### Experiment 2
+
+For good expert priors:
+
+```bash
+python plot_good_test2.py
+python plot_test2_good_time.py
+```
+
+For bad expert priors:
+
+```bash
+python plot_bad_test2.py
+python plot_test2_bad_time.py
+```
+
+### Plot Legends
+To generate the legends used in the figures:
+
+```bash
+jupyter notebook plot_legend.ipynb
+```
+
+and
+
+```bash
+jupyter notebook plot_legend_time.ipynb
+```
 
 
-### TO RUN:
-0. Retrieve the necessary repository:     
-```git clone **this repo**```
-1. Install the environment:   ```conda env create -f env.yaml # This can cause an error with mf-prior-bench (JAHS-bench specifically), but can safely be ignored```
- (python 3.9 is the only version tested for support)
-3. Add the necessary paths to PYTHONPATH:     
-```source add_paths.sh```
-4. ```cd botorch``` 
+## Citation
 
-##### QUICK START
-To simply run ColaBO (with noise-adapted LogEI) on Hartmann4, run
+If you find this work useful, please consider citing:
 
-```python benchmarking/ax_run.py```
-
-and the output can be found in results/test. 
-
-```True Eval``` = The (noiseless!) value on the benchmark, used to calculate simple regret.
-
-
-###### Algorithm Options
-
-```algorithm: colabo_logei, colabo_mes, logei, mes, pibo, sampling```. 
-
-In order to run ColaBO with/without a prior, additionally enter ```algorithm.use_prior=[True, False]``` in the command line.
-```++algorithm.acq_kwargs.estimate=MC```
-
-Additional options can be found in each algorithm's .yaml-file.
-
-###### Benchmark Options
-The ```noise_std, num_iters, num_init``` of each benchmark can also be altered by entering ```benchmark.example_argument = value```, such as
-
-```benchmark=hartmann6 benchmark.noise_std = 0.0 benchmark.num_init=10 benchmark.num_iters=40``` to run noiseless Hartmann-6 for 40 iterations with 10 initial DoE samples + the remaining 30 samples as BO. *The default settings for each benchmark are already in each config, so this needs not to be changed to reproduce*.
-
-Synthetic benchmark options: ```hartmann3, hartmann4, hartmann6, levy5, rosenbrock6, stybtang7```
-The complete list of arguments is available in configs/algorithm. Alternatively, the full list of options (```seed```, ```experiment_group``` etc.) appears when entering an incorrect options argument.
-
-##### PD1 benchmarks.
-The PD1 benchmarks require the download of datasets from the mf-prior-bench repository. The extensive how-to is available in that repo's (https://github.com/automl/mf-prior-bench) readme, but in short:
-
-Go into the mf-prior-bench repository, and download the required datasets for PD1:
-```python -m mfpbench.download```
-
-After doing so, ensure that the surrogates (two JSON-files per benchmark) can be found in mf-prior-bench/data/surrogates. If you run into issues, we kindly refer you to the README of the mf-prior-bench repository.
-The name of the PD1 tasks are ```wmt, lm1b, cifar```
-
+```
+@inproceedings{qu2026dynmeanbo,
+  title={Incorporating Expert Priors into Bayesian Optimization via Dynamic Mean Decay},
+  author={Qu, Chongqi and Liu, Meiqin and Lan, Jian and Dong, Shanling and Liu, Zhunga},
+  booktitle={International Conference on Learning Representations (ICLR)},
+  year={2026}
+}
+```

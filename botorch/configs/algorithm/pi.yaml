@@ -1,0 +1,4 @@
+name: PI
+acq_func: PI
+use_prior: false
+init_type: sobol

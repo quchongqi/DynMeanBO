@@ -1,0 +1,4 @@
+name: UCB
+acq_func: UCB
+use_prior: false
+init_type: sobol

@@ -12,7 +12,7 @@ import torch
 from torch import Tensor
 
 
-DATADIR = join(dirname(dirname(dirname(__file__))), 'mf-prior-bench/data')
+DATADIR = join(dirname(dirname(dirname(__file__))), 'mf-prior-bench/data/pd1')  # ->mf-prior-bench/data/pd1
 BENCHMARKS = [
     'translatewmt_xformer_64',
     'lm1b_transformer_2048',
@@ -89,8 +89,9 @@ class PD1Function(BaseTestProblem):
         super().__init__(noise_std=noise_std, negate=negate)
 
     def evaluate_true(self, X: Tensor, seed=None) -> Tensor:
+        # print('-----------------:',self.bench.space)   # my new code
         args_dict = rescale_arguments(tuple(*X.detach().numpy()), self.task_id)
-        config = Configuration(self.bench._configspace, args_dict)
+        config = Configuration(self.bench.space, args_dict)
         result = self.bench.query(config)
 
         # this value should be maximized

@@ -34,6 +34,11 @@ MODELS = {
     'SingleTaskGP': SingleTaskGP,
 }
 
+#---------------my new code---------------
+from botorch.utils.prior import (
+    DefaultPrior,
+)
+
 def parse_hyperparameters(gp_params, dims, prior_location: Optional[Tensor] = None, dim_scaling: bool = False):
     if prior_location is not None:
         poly_loc = convert_prior_to_mean(prior_location)
@@ -61,25 +66,121 @@ def parse_constraints(gp_constraints):
 
     return ls_constraint, scale_constraint, noise_constraint
 
+# ------------------------ my new code-----------------
+# Set mean function: DecayPriorMean
+from gpytorch.means import Mean
+class DecayPriorMean(Mean):
+    ''''
+    A: The amplitude of the prior distribution. Default value: A = 1
+    B: Default value:B=0
+    normal_dist_norm: A prior distribution between input values normalzed to [0,1]
+    gamma: A prior attenuation factor. Default value: gamma = 1
+    t: The number of times it has been currently evaluated
+    user_prior: DefaultPrior
+    '''
+    def __init__(self, A, B, gamma, user_prior):
+        super().__init__()
+        if A is None:
+            self.A = 1
+        else:
+            self.A = A  
+        if B is None:
+            self.B = 0
+        else:
+            self.B = B
+        if gamma is None:
+            self.gamma = torch.tensor(1.0).double()
+        else:
+            self.gamma = torch.tensor(gamma)
+        self.t = 0
+        self.user_prior = user_prior
 
-def get_covar_module(model_name, dims, prior_location: Tensor = None, gp_params: Dict = None, gp_constraints: Dict = {}):
+    def update_t(self, t):
+        self.t = t
+ 
+    def forward(self, x):
+        r_t = torch.exp(-self.gamma * self.t)
+        pi_x = self.user_prior.normalized_evaluate(x)
+        m_prior = self.A * pi_x + self.B
+        return (r_t * m_prior).double()
+
+
+def get_covar_module(model_name, dims, prior_location: Tensor = None, gp_params: Dict = None, gp_constraints: Dict = {}, user_prior: DefaultPrior = None, dynmeanbo_params: Tensor = None):
 
     const_params, poly_params, ls_params, ops_params, noise_params = parse_hyperparameters(
         gp_params, dims, prior_location=prior_location, dim_scaling=('highdim' in model_name))
     ls_constraint, scale_constraint, noise_constraint = parse_constraints(
         gp_constraints)
     
+    #----------- my new code----------
+    A = dynmeanbo_params.get('A', None)
+    B = dynmeanbo_params.get('B', None)
+    gamma = dynmeanbo_params.get('gamma', None)
+    user_prior = user_prior
+    #-------------------------------------------
     COVAR_MODULES = {
         'singletask_default':
         {
             'covar_module': None,
             'likelihood': None,
         },
-        'singletask_lognormal':
+        'singletask_lognormal_rbf':
         {
             'mean_module': ConstantMean(NormalPrior(**const_params)),
             'covar_module': ScaleKernel(
-                base_kernel=MaternKernel(
+                base_kernel=RBFKernel(                         
+                    ard_num_dims=dims,
+                    lengthscale_prior=LogNormalPrior(**ls_params),
+                    lengthscale_constraint=GreaterThan(ls_constraint)
+                ),
+                outputscale_prior=LogNormalPrior(**ops_params),
+                outputscale_constraint=GreaterThan(scale_constraint)
+            ),
+            'likelihood': GaussianLikelihood(LogNormalPrior(**noise_params),
+                                             noise_constraint=GreaterThan(
+                                                 noise_constraint)
+                                             ),
+        },
+        'singletask_lognormal_matern':
+        {
+            'mean_module': ConstantMean(NormalPrior(**const_params)),
+            'covar_module': ScaleKernel(
+                base_kernel=MaternKernel(                         # default:Matern2/5
+                    ard_num_dims=dims,
+                    lengthscale_prior=LogNormalPrior(**ls_params),
+                    lengthscale_constraint=GreaterThan(ls_constraint)
+                ),
+                outputscale_prior=LogNormalPrior(**ops_params),
+                outputscale_constraint=GreaterThan(scale_constraint)
+            ),
+            'likelihood': GaussianLikelihood(LogNormalPrior(**noise_params),
+                                             noise_constraint=GreaterThan(
+                                                 noise_constraint)
+                                             ),
+        },
+        # --------------my new code: a prior mean function decay model---------------------
+        'singletask_dynmeanbo_rbf':
+        {
+            'mean_module': DecayPriorMean(A, B, gamma, user_prior),
+            'covar_module': ScaleKernel(
+                base_kernel=RBFKernel(                         # default:Matern2/5
+                    ard_num_dims=dims,
+                    lengthscale_prior=LogNormalPrior(**ls_params),
+                    lengthscale_constraint=GreaterThan(ls_constraint)
+                ),
+                outputscale_prior=LogNormalPrior(**ops_params),
+                outputscale_constraint=GreaterThan(scale_constraint)
+            ),
+            'likelihood': GaussianLikelihood(LogNormalPrior(**noise_params),
+                                             noise_constraint=GreaterThan(
+                                                 noise_constraint)
+                                             ),
+        },
+        'singletask_dynmeanbo_matern':
+        {
+            'mean_module': DecayPriorMean(A, B, gamma, user_prior),
+            'covar_module': ScaleKernel(
+                base_kernel=MaternKernel(                         # default:Matern2/5
                     ard_num_dims=dims,
                     lengthscale_prior=LogNormalPrior(**ls_params),
                     lengthscale_constraint=GreaterThan(ls_constraint)

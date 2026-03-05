@@ -1,0 +1,4 @@
+name: TS
+acq_func: TS
+use_prior: false
+init_type: sobol

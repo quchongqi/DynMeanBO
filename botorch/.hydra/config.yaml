@@ -1,0 +1,70 @@
+model:
+  model_name: singletask_lognormal_matern
+  gp: SingleTaskGP
+  model_kwargs: null
+  gp_params:
+    const:
+      loc: 0
+      scale: 1
+    ls:
+      loc: 0
+      scale: 1
+    ops:
+      loc: 0
+      scale: 1
+    noise:
+      loc: 0
+      scale: 1
+acq_opt:
+  raw_samples: 1024
+  num_restarts: 20
+  retry_on_optimization_warning: false
+  options:
+    nonnegative: false
+    sample_around_best: true
+    sample_around_best_sigma: 0.1
+    maxiter: 100
+    batch_limit: 48
+algorithm:
+  name: LogNEI
+  acq_func: LogNEI
+  init_type: sobol
+  acq_kwargs:
+    prune_baseline: true
+benchmark:
+  name: levy5
+  benchmark: levy5
+  num_iters: 100
+  num_init: 6
+  parameters: null
+  bounds:
+  - - -5
+    - 5
+  - - -5
+    - 5
+  - - -5
+    - 5
+  - - -5
+    - 5
+  - - -5
+    - 5
+  prior_location:
+  - 1
+  - 1
+  - 1
+  - 1
+  - 1
+  noise_std: 0.5
+  prior_value: 0
+  prior_confidence: 1
+prior:
+  type: default
+  parameters:
+    location: null
+    offset: 0.1
+    confidence: 0.2
+seed: 50
+experiment_group: test
+experiment_name: ${benchmark.name}_${algorithm.name}_run_${seed}
+result_path: ./../results/${experiment_group}/${benchmark.name}/${algorithm.name}
+q: 1

@@ -1,3 +1,27 @@
+# my new codes
+# -----------------------------------
+import warnings
+warnings.simplefilter(action='ignore', category=FutureWarning)
+
+
+import os
+import sys
+
+# 
+base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+
+# 
+paths = [
+    os.path.join(base_dir, "mf-prior-bench"),
+    os.path.join(base_dir, "Ax"),
+    os.path.join(base_dir, "botorch"),
+]
+
+# 
+for p in paths:
+    if p not in sys.path:
+        sys.path.insert(0, p)
+# -------------------------------------
 import math
 
 from ax.service.utils.instantiation import ObjectiveProperties
@@ -45,7 +69,6 @@ from torch import Tensor
 from time import time
 sys.path.append('.')
 
-
 MIN_INFERRED_NOISE_LEVEL = 1e-4
 N_VALID_SAMPLES = int(250)
 
@@ -77,6 +100,7 @@ def main(cfg: DictConfig) -> None:
         num_init = cfg.benchmark.num_iters
         num_bo = 0
     acq_func = ACQUISITION_FUNCTIONS[cfg.algorithm.acq_func]
+    benchmark_bounds = cfg.benchmark.bounds  # my new codes
     bounds = torch.transpose(torch.Tensor(cfg.benchmark.bounds), 1, 0)
 
     if hasattr(cfg.algorithm, 'acq_kwargs'):
@@ -109,7 +133,7 @@ def main(cfg: DictConfig) -> None:
         user_prior = prior_type(bounds, location, confidence=confidence)
         acq_func_kwargs['user_prior'] = user_prior
         if not acq_func_kwargs.get('decay_beta', False):
-            acq_func_kwargs['decay_beta'] = cfg.benchmark.num_iters / BETA_DEFAULT
+            acq_func_kwargs['decay_beta'] = cfg.benchmark.num_iters / BETA_DEFAULT   # this only affects pibo and colabo
 
     else:
         user_prior = None
@@ -122,7 +146,9 @@ def main(cfg: DictConfig) -> None:
             bounds.T), 
             prior_location=prior_location, 
             gp_params=cfg.model.get('gp_params', None),
-            gp_constraints=cfg.model.get('gp_constraints', {})
+            gp_constraints=cfg.model.get('gp_constraints', {}),
+            user_prior = user_prior,                           # --------my new code------
+            dynmeanbo_params = cfg.algorithm.get('dynmeanbo_params', {}) ,             # --------my new code------
         )
     else:
         model_kwargs = dict(cfg.model.model_kwargs)
@@ -130,6 +156,9 @@ def main(cfg: DictConfig) -> None:
     refit_on_update = not hasattr(cfg.model, 'model_parameters')
 
     refit_params = {}
+
+    dynmeanbo_params = cfg.algorithm.get('dynmeanbo_params', {})
+    rho = dynmeanbo_params.get('rho', 0.4)
 
     if not refit_on_update:
         model_enum = Models.BOTORCH_MODULAR_NOTRANS
@@ -140,7 +169,7 @@ def main(cfg: DictConfig) -> None:
 
         # if the model also has fixed parameters, we will override with those
         if hasattr(cfg.model, 'model_parameters'):
-            params = cfg.benchmark.model_parameters
+            params = cfg.benchmark.model_parameters       #-----my new code: parmas = cfg.model.model_parameters
             refit_params['outputscale'] = Tensor(params.outputscale)
             refit_params['lengthscale'] = Tensor(params.lengthscale)
 
@@ -151,14 +180,14 @@ def main(cfg: DictConfig) -> None:
         init_type = INITS['prior']
         init_type_2 = INITS['prior']
         init_kwargs = {"seed": int(cfg.seed), "prior": user_prior}
-        other_init_kwargs = {**init_kwargs, 'generate_default': False}
+        other_init_kwargs = {**init_kwargs, 'generate_default': False}   
 
-    elif cfg.algorithm.get('use_prior', False) and cfg.algorithm.init_type == 'sobol':
+    elif cfg.algorithm.get('use_prior', False) and cfg.algorithm.init_type == 'sobol' and rho!=0:
         init_type = INITS['prior']
         init_type_2 = INITS['sobol']
 
         init_kwargs = {"seed": int(cfg.seed), "prior": user_prior}
-        other_init_kwargs = {"seed": int(cfg.seed), }
+        other_init_kwargs = {"seed": int(cfg.seed), }               
 
     else:
         init_type = INITS['sobol']
@@ -192,22 +221,44 @@ def main(cfg: DictConfig) -> None:
         acq_func_kwargs['user_prior_value'] = user_prior_value
 
     if init_type is Models.PRIOR:
-        steps = [
+        #------------------my new code--------
+        if 'DynMeanBO' in cfg.algorithm.name: 
+            # For a fairer comparison, the initialization ratio of the ColaBO and piBO methods can also be set to the same value.
+            num_prior_nint = max(int(rho * num_init), 1)
+            steps = [
             GenerationStep(
                 model=init_type,
-                num_trials=1,
+                num_trials=num_prior_nint,
                 # First, we generate the default config (prior mode)
                 model_kwargs={**init_kwargs},
             ),
         ]
-        if num_init > 1:
-            steps.append(GenerationStep(
-                model=init_type_2,
-                # How many trials should be produced from this generation step
-                num_trials=num_init - 1,
-                # Then, samples from the prior for the remainder
-                model_kwargs={**other_init_kwargs},
-            ))
+            if num_init > num_prior_nint:
+                steps.append(GenerationStep(
+                    model=init_type_2,
+                    # How many trials should be produced from this generation step
+                    num_trials=num_init - num_prior_nint,
+                    # Then, samples from the prior for the remainder
+                    model_kwargs={**other_init_kwargs},
+                ))
+        # -----------------------------------------
+        else: 
+            steps = [
+                GenerationStep(
+                    model=init_type,
+                    num_trials=1,
+                    # First, we generate the default config (prior mode)
+                    model_kwargs={**init_kwargs},
+                ),
+            ]
+            if num_init > 1:
+                steps.append(GenerationStep(
+                    model=init_type_2,
+                    # How many trials should be produced from this generation step
+                    num_trials=num_init - 1,
+                    # Then, samples from the prior for the remainder
+                    model_kwargs={**other_init_kwargs},
+                ))
 
     else:
         init_kwargs = {"seed": int(cfg.seed)}
@@ -300,8 +351,8 @@ def main(cfg: DictConfig) -> None:
             benchmark: ObjectiveProperties(minimize=False),
         },
     )
-    best_guesses = [0] * num_init
-    hyperparameters = {}
+    # best_guesses = [0] * num_init
+    # hyperparameters = {}
     wass_arr = [0] * num_init
     acqdiff_arr = [0] * num_init
     wass_arr_local = [0] * num_init
@@ -309,6 +360,7 @@ def main(cfg: DictConfig) -> None:
     rmse_arr = [0] * num_init
     true_vals = []
     guess_vals = [0.0] * (num_init)
+    run_time = []   # my new code
 
     best_guesses = []
     hyperparameters = {}
@@ -321,6 +373,8 @@ def main(cfg: DictConfig) -> None:
     total_batches = math.ceil((num_init + num_bo) / q)
     current_count = 0
 
+    start_time_0 = time()
+
     for i in range(total_batches):
         current_count = (q * i)
         batch_data = []
@@ -330,9 +384,11 @@ def main(cfg: DictConfig) -> None:
 
         for q_rep in range(q_curr):
             batch_data.append(ax_client.get_next_trial())
+            run_time.append(time() - start_time_0)
         if current_count >= num_init:
             end_time = time()
             bo_times.append(end_time - start_time)
+       
         # Local evaluation here can be replaced with deployment to external system.
         for q_rep in range(q_curr):
             parameters, trial_index = batch_data[q_rep]
@@ -343,6 +399,7 @@ def main(cfg: DictConfig) -> None:
                 best_guesses.append(parameters)
 
         results_df = ax_client.get_trials_data_frame()
+        results_df['Run_Time'] = run_time   # my new code
         configs = torch.tensor(
             results_df.loc[:, ['x_' in col for col in results_df.columns]].to_numpy())
 
@@ -356,6 +413,11 @@ def main(cfg: DictConfig) -> None:
         if current_count >= num_init and q == 1:
 
             model = ax_client._generation_strategy.model.model.surrogate.model
+
+            # ---------------my new code: update decay factor----------
+            if hasattr(model.mean_module, 'update_t'):
+                model.mean_module.update_t(current_count - num_init)
+            # -------------------------------------------
 
             sobol = SobolEngine(dimension=test_function.dim,
                                 scramble=True, seed=i + cfg.seed * 100)
@@ -390,8 +452,9 @@ def main(cfg: DictConfig) -> None:
                 for q_rep in range(q_curr):
                     results_df['Guess values'] = guess_vals
 
+        mod_style = 'RBF' if 'rbf' in cfg.model.model_name else 'Matern' # ---my new code 
+        mod_result_path = os.path.join(cfg.result_path, mod_style)     # my modified code
 
-        mod_result_path = cfg.result_path
         os.makedirs(mod_result_path, exist_ok=True)
 
         with open(f"{mod_result_path}/{ax_client.experiment.name}_hps.json", "w") as f:

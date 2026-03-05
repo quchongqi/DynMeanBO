@@ -155,8 +155,9 @@ class DefaultPrior(UserPriorLocation):
         self.parameter_defaults = normalize(parameter_defaults, bounds)
 
         self.spread_dim = spread_dim
+        self.confidence = confidence  # ------my new code----
         assert len(
-            parameter_defaults.shape) == 1, f"Parameter defaults needs to be 2-dimensional, of shape {self.dim},"
+            parameter_defaults.shape) == 1, f"Parameter defaults needs to be 1-dimensional, of shape {self.dim},"
 
         if isinstance(confidence, float):
             confidence = torch.ones(self.dim) * confidence
@@ -167,6 +168,7 @@ class DefaultPrior(UserPriorLocation):
         else:
             raise TypeError(
                 f"Confidence must be either float or a tensor of length {self.dim}.")
+        
         # Not making it multivariate normal since it may contain many different parameter types
         self.norm_factors = []
         if self.spread_dim:
@@ -177,7 +179,7 @@ class DefaultPrior(UserPriorLocation):
         for default, conf in zip(self.parameter_defaults, unnorm_confidence):
             unnorm_distr = dist.Normal(default, conf)
             self.norm_factors.append(
-                (unnorm_distr.cdf(Tensor([1])) - unnorm_distr.cdf(Tensor([0]))))
+                (unnorm_distr.cdf(Tensor([1])) - unnorm_distr.cdf(Tensor([0]))))    # my new comment: this may not be true
             self.priors_list.append(unnorm_distr)
 
     @property
@@ -202,7 +204,27 @@ class DefaultPrior(UserPriorLocation):
             log_prob[:, :, dim] = self.priors_list[dim].log_prob(
                 X[:, :, dim]) - math.log(self.norm_factors[dim])
         return torch.sum(log_prob, axis=-1)
+    
+    # -----------my new code: normalized distribution ---------------
+    def normalized_evaluate(self, X):
+        batch_dims = X.shape[:-1]
+        feature_dim = X.shape[-1]
+        X_flat = X.reshape(-1, feature_dim)
 
+        priors_list = []
+        confidence = torch.ones(self.dim) * self.confidence
+        for default, conf in zip(self.parameter_defaults, confidence):
+            norm_distr = dist.Normal(default, conf)
+            priors_list.append(norm_distr)
+
+        log_prob = torch.zeros_like(X_flat)
+        for dim in range(self.dim):
+            log_prob[:, dim] = priors_list[dim].log_prob(X_flat[:, dim])
+
+        probs = torch.exp(torch.sum(log_prob, axis=-1))    
+        probs = probs.reshape(batch_dims)
+
+        return probs
 
 class PreferencePrior(UserPriorLocation):
     # TODO accound for discrete / categorical

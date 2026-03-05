@@ -1,4 +1,5 @@
-name: Sampling
-acq_func: PiBO
-use_prior: true
-init_type: prior
+# Random Sampling
+name: Sampling    
+acq_func: TS     # it can be any other acquisition function, as this step is not performed 
+use_prior: false
+init_type: sobol # if you want to use a prior information, then you can set it to 'prior'

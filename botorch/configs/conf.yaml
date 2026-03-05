@@ -1,14 +1,15 @@
 
 seed: 42
 defaults:
-  - model: singletask_lognormal
-  - acq_opt: sample_best_max_100
-  - algorithm: colabo_logei
-  - benchmark: hartmann4
+  - model: singletask_lognormal_rbf   # singletask_lognormal, singletask_dynmeanbo_rbf, singletask_dynmeanbo_matern
+  - acq_opt: sample_best_max_100  
+  - algorithm: dynmeanbo_ei # colabo_logei, colabo_mes, ei, kg, logei, mes, pi, pibo, sampling, ts, ucb, dynmeanbo_ei, ... 
+  - benchmark: levy5   # cifar hartmann3 hartmann4 hartmann6 levy5 lm1b rosenbrock6 stybtang7 wmt
   - prior: default
   - prior_value: null
 
 experiment_group: test
 experiment_name: ${benchmark.name}_${algorithm.name}_run_${seed}
-result_path: ./../../../results/${experiment_group}/${benchmark.name}/${algorithm.name}
+# result_path: ./../../../results/${experiment_group}/${benchmark.name}/${algorithm.name}
+result_path: ./../results/${experiment_group}/${benchmark.name}/${algorithm.name}
 q: 1

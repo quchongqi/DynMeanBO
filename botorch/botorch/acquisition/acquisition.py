@@ -208,3 +208,4 @@ class MultiModelAcquisitionFunction(AcquisitionFunction, ABC):
         """
         super(AcquisitionFunction, self).__init__()
         self.model_dict: ModelDict = model_dict
+
